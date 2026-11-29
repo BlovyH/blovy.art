@@ -11,6 +11,7 @@ export const Z = {
   WINDOW_BASE: 1000, // nextZ() 从这里开始递增
   ICON: 9998, // 桌面图标 .drag-top
   TOP_MOST: 9999, // 桌面图标创建的窗口
+  KAJIU_WINDOW: 10000, // KAJIU 窗口比 top-most 高一档，信号波取它减一正好夹在其他 top-most 窗口和窗口自身之间
   MAXIMIZED: 10000, // 最大化窗口独占一层：高于图标和 top-most 窗，低于全屏效果层
   DETAIL: 10001, // 点开图/项目后的详情面板：必须从最大化出来的父窗口上面浮起来
   MESBIN: 10009, // 可丢弃目标的垃圾桶，高于后院全屏层，低于对话框，与 DUEL 同层但互斥出现

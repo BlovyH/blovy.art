@@ -11,6 +11,7 @@
     class="kajiu-window"
     :class="{ 'is-entering': entering, 'is-exiting': exiting }"
     topMost
+    :initial-z-index="Z.KAJIU_WINDOW"
     centered
     width="min(820px, 88vw)"
     height="300px"
@@ -59,8 +60,8 @@ const palette = computed(() =>
 
 const winRef = ref(null)
 const linkEl = ref(null)
-// 层级要在 rAF 里读窗口的 z-index 再写，computed 只给个初值
-const waveStyle = ref({ color: palette.value.frame, zIndex: Z.WINDOW_BASE - 1 })
+// 波比窗口低一档：压在窗口下方不遮窗口内容，又高于同为 topMost 的窗口
+const waveStyle = ref({ color: palette.value.frame, zIndex: Z.KAJIU_WINDOW - 1 })
 watch(palette, (p) => {
   waveStyle.value.color = p.frame
 })
@@ -273,7 +274,7 @@ function track(ts) {
   }
   if (layerDirty) {
     layerDirty = false
-    waveStyle.value.zIndex = (windowZ(winEl()) || Z.WINDOW_BASE) - 1
+    waveStyle.value.zIndex = (windowZ(winEl()) || Z.KAJIU_WINDOW) - 1
   }
   raf = requestAnimationFrame(track)
 }
