@@ -19,6 +19,7 @@
         <span class="pixel-titlebar__title"><slot name="title">{{ title }}</slot></span>
       </div>
       <div class="pixel-titlebar__controls">
+        <slot name="controls-prepend" />
         <button
           v-if="controlFlags.minimize"
           class="pixel-control"

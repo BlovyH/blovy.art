@@ -95,6 +95,26 @@
         @dragmove="onGalleryDragMove"
         @dragend="onGalleryDragEnd"
       >
+        <template #controls-prepend>
+          <Transition name="gallery-reset">
+            <button
+              v-if="galleryShuffled"
+              class="gallery-reset"
+              :class="{ 'is-charging': galleryResetCharging, 'is-ready': galleryResetReady, 'is-done': galleryResetDone }"
+              :style="{ '--gallery-reset-ms': GALLERY_RESET_MS + 'ms' }"
+              type="button"
+              aria-label="Reset shuffle"
+              @mousedown.stop
+              @mouseenter="onGalleryResetEnter"
+              @mouseleave="onGalleryResetLeave"
+              @animationend="onGalleryResetChargeEnd"
+              @click.stop="onGalleryResetClick"
+            >
+              <img src="/assets/btn_undo.png" alt="" draggable="false" @dragstart.prevent />
+            </button>
+          </Transition>
+        </template>
+
         <div class="gallery-body">
           <div class="gallery-tabs">
             <template v-for="(cat, idx) in categories" :key="cat.value">
@@ -1034,6 +1054,18 @@ const isExpanded = ref(false)
 const expandUp = ref(false)
 const expandHeight = ref(0)
 const galleryItems = ref([])
+// 洗牌前的原始顺序，重置按钮据此还原（按 thumb 记，洗牌只重排不换对象）
+const galleryOriginalOrder = ref([])
+// 洗牌后才显示重置按钮，重置 / 内容重载后还原就收起
+const galleryShuffled = ref(false)
+// 重置按钮 hover 充满才可按，角速度匀速，蒙版/animation 不支持时定时器兜底
+const GALLERY_RESET_MS = 500
+const GALLERY_RESET_FALLBACK_MS = 32
+const galleryResetCharging = ref(false)
+const galleryResetReady = ref(false)
+// 点击后置静态满绿，退场只留 pop-out，避免 forwards 的充能动画拖长 leave
+const galleryResetDone = ref(false)
+let galleryResetTimer = null
 const loadedThumbs = ref(new Set())
 const preloadedGalleryPreview = new Set()
 const onThumbLoad = (item) => {
@@ -1175,6 +1207,8 @@ function onGalleryDragMove({ x, y }) {
 function shuffleGallery() {
   const arr = galleryItems.value
   if (arr.length < 2) return
+  galleryResetDone.value = false
+  galleryShuffled.value = true
   shuffleAnim.value = true
   clearTimeout(shuffleAnimTimer)
   shuffleAnimTimer = setTimeout(() => {
@@ -1194,6 +1228,58 @@ function shuffleGallery() {
     const idx = filteredGalleryItems.value.findIndex(
       (it) => it.thumb === currentThumb
     )
+    if (idx >= 0) detailIndex.value = idx
+  }
+}
+function onGalleryResetEnter() {
+  if (!galleryShuffled.value) return
+  clearTimeout(galleryResetTimer)
+  galleryResetCharging.value = true
+  galleryResetReady.value = false
+  galleryResetTimer = setTimeout(() => {
+    galleryResetReady.value = true
+  }, GALLERY_RESET_MS + GALLERY_RESET_FALLBACK_MS)
+}
+
+function onGalleryResetChargeEnd(e) {
+  if (!galleryResetCharging.value || !e.animationName?.includes('gallery-reset-fill')) return
+  clearTimeout(galleryResetTimer)
+  galleryResetReady.value = true
+}
+
+function onGalleryResetLeave() {
+  clearTimeout(galleryResetTimer)
+  galleryResetCharging.value = false
+  galleryResetReady.value = false
+}
+
+function onGalleryResetClick() {
+  if (!galleryResetReady.value) return
+  clearTimeout(galleryResetTimer)
+  // 静态满绿后撤充能，退场期间不回放充能动画，也不再亮白图
+  galleryResetDone.value = true
+  galleryResetCharging.value = false
+  galleryResetReady.value = false
+  resetGalleryShuffle()
+}
+
+// 重置洗牌：按 content 原始顺序还原，走同一套 FLIP，详情仍跟着当前那张走
+function resetGalleryShuffle() {
+  const order = galleryOriginalOrder.value
+  if (order.length < 2) return
+  galleryShuffled.value = false
+  shuffleAnim.value = true
+  clearTimeout(shuffleAnimTimer)
+  shuffleAnimTimer = setTimeout(() => {
+    shuffleAnim.value = false
+  }, SHUFFLE_ANIM_MS)
+  const currentThumb = detailVisible.value
+    ? filteredGalleryItems.value[detailIndex.value]?.thumb
+    : null
+  const byThumb = new Map(galleryItems.value.map((it) => [it.thumb, it]))
+  galleryItems.value = order.map((t) => byThumb.get(t)).filter(Boolean)
+  if (currentThumb) {
+    const idx = filteredGalleryItems.value.findIndex((it) => it.thumb === currentThumb)
     if (idx >= 0) detailIndex.value = idx
   }
 }
@@ -1283,6 +1369,8 @@ async function loadContent() {
         }
       }),
     }))
+    galleryOriginalOrder.value = galleryItems.value.map((it) => it.thumb)
+    galleryShuffled.value = false
     notes.value = data.notes || []
     doujinProjects.value = (data.doujinProjects || []).map((p) => ({
       ...p,
@@ -2322,6 +2410,113 @@ function onTorchClick(axis) {
   gap: 14px;
   align-items: center;
   flex: 1;
+}
+
+/* @property 注册后才能插值，否则绿色角度会瞬跳 */
+@property --gallery-reset-progress {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* 重置洗牌按钮，复用 PixelWindow 标题栏 control 的尺寸 */
+.gallery-reset {
+  position: relative;
+  background: transparent;
+  border: none;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent);
+  transition: filter 0.2s ease;
+  --gallery-reset-green: #22ffa3;
+}
+
+.gallery-reset img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* 充满后 / 点击后置终态都藏掉底层白色原图，免得它的边缘从绿色填充下透出白边 */
+.gallery-reset.is-ready img,
+.gallery-reset.is-done img {
+  opacity: 0;
+}
+
+.gallery-reset.is-charging {
+  filter:
+    drop-shadow(0 0 1px rgb(20, 217, 181))
+    drop-shadow(0 0 3px rgba(55, 255, 225, 0.88));
+  transition-duration: var(--gallery-reset-ms, 500ms);
+  transition-timing-function: linear;
+}
+
+/* 绿色按角速度铺满按钮贴图，满格才允许点击 */
+.gallery-reset::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-image: conic-gradient(
+    from 270deg,
+    transparent 0 calc(360deg - var(--gallery-reset-progress, 0deg)),
+    var(--gallery-reset-green, #7dff9e) calc(360deg - var(--gallery-reset-progress, 0deg)) 360deg
+  );
+  -webkit-mask-image: url('/assets/btn_undo.png');
+  mask-image: url('/assets/btn_undo.png');
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.gallery-reset.is-charging::after {
+  opacity: 1;
+  animation: gallery-reset-fill var(--gallery-reset-ms, 500ms) linear forwards;
+}
+
+.gallery-reset.is-done::after {
+  opacity: 1;
+  animation: none;
+  --gallery-reset-progress: 360deg;
+}
+
+@keyframes gallery-reset-fill {
+  from { --gallery-reset-progress: 0deg; }
+  to { --gallery-reset-progress: 360deg; }
+}
+
+/* 出现 / 退场弹跳，scale 走独立属性 */
+.gallery-reset-enter-active {
+  animation: gallery-reset-pop-in 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.gallery-reset-leave-active {
+  animation: gallery-reset-pop-out 0.32s cubic-bezier(0.36, 0, 0.66, -0.56) forwards;
+}
+
+@keyframes gallery-reset-pop-in {
+  from { scale: 0; }
+  to { scale: 1; }
+}
+
+@keyframes gallery-reset-pop-out {
+  from { scale: 1; }
+  to { scale: 0; }
+}
+
+.gallery-reset:hover {
+  opacity: 0.7;
 }
 
 .gallery-thumb {
