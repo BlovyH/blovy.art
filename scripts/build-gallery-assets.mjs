@@ -201,8 +201,11 @@ async function main() {
       .filter(({ file: f }) => !memberNames.has(path.basename(f, path.extname(f))))
       .filter(({ file: f }) => !existingNames.has(path.basename(f, path.extname(f))))
       .sort((a, b) => a.file.localeCompare(b.file))
-  const newEntries = newFiles.map(({ file: f, category }) => {
+  const newEntries = newFiles.map(({ file: f, category, sub }) => {
     const name = path.basename(f, path.extname(f))
+    // date 取原图创建时间，精确到月
+    const created = fs.statSync(path.join(ORIGINS, category, sub || '', f)).birthtime
+    const date = `${created.getFullYear()}.${created.getMonth() + 1}`
     return {
       thumb: `thumbs/${name}_sm`,
       preview: `previews/${name}_md`,
@@ -212,7 +215,7 @@ async function main() {
       tags: [],
       alt: name,
       title: name,
-      date: '',
+      date,
       detail: '',
       ...(chains.has(name) ? { group: groupOf(name) } : {}),
     }
