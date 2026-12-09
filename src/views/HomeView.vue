@@ -139,7 +139,10 @@
                 v-for="(item, index) in filteredGalleryItems"
                 :key="item.thumb"
                 class="gallery-cell"
-                :class="{ 'has-chain': item.group.length }"
+                :class="{
+                  'has-chain': item.group.length,
+                  'is-loaded': loadedThumbs.has(item.thumb),
+                }"
               >
                 <img
                   class="gallery-thumb"
@@ -2557,7 +2560,12 @@ function onTorchClick(axis) {
   background: #1a1a1a;
   z-index: 1;
   pointer-events: none;
+  opacity: 0;   /* 缩略图未加载时先藏起来，和白框同一时机出现 */
   transition: opacity 0.2s ease;
+}
+
+.gallery-cell.is-loaded .gallery-chain__stack {
+  opacity: 1;
 }
 
 .gallery-cell:hover .gallery-chain__stack {
