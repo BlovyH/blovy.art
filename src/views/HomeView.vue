@@ -2579,8 +2579,8 @@ function onTorchClick(axis) {
   width: 100%;
   z-index: 2;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
   opacity: 0;
   translate: 0 -10px;
   pointer-events: none;
@@ -2595,8 +2595,9 @@ function onTorchClick(axis) {
 
 .gallery-chain__item {
   display: block;
-  width: 100%;
-  height: auto;
+  width: auto;
+  height: min(clamp(76px, 11.5vh, 124px), var(--gallery-thumb-cap));
+  object-fit: contain;
   box-sizing: border-box;
   border: 2px solid transparent;
   image-rendering: pixelated;
