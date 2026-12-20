@@ -11,6 +11,7 @@
     "subset-fonts": "node scripts/subset-fonts.js",
     "font:glyph": "node scripts/build-glyph-font.mjs",
     "assets:build": "node scripts/build-gallery-assets.mjs",
+    "content:backup": "node scripts/backup-content.mjs",
     "tree": "node .workbuddy/dialog-tree.mjs",
     "i18n": "node scripts/i18n-report.js",
     "help": "node scripts/help.js"

@@ -20,6 +20,7 @@ blovy.art 命令速查
 R2（改 content.json 后先 put 再部署，顺序反了线上渲染残缺）
   npx wrangler r2 object put blovy-art/config/content.json --file public/data/content.json
   npx wrangler r2 object get blovy-art/config/content.json --file public/data/content.json --remote   恢复丢失的 content.json
+  npm run content:backup   content.json 快照，本地 D:\Projects\blovy.art.backups\content.json\ 和 R2 config/ 各存一份带时间戳的
 
 logalert
   cd logalert && node ../node_modules/wrangler/bin/wrangler.js deploy
