@@ -21,36 +21,49 @@
       </div>
 
       <div class="detail-columns">
-        <div
-          class="detail-image-wrap"
-          :class="{ 'is-chain': hasChain }"
-          @mouseenter="overlayHovering = true"
-          @mouseleave="overlayHovering = false"
-        >
-          <div class="detail-image-stack">
+        <div class="detail-image-frame">
+          <div
+            ref="imageWrapRef"
+            class="detail-image-wrap"
+            :class="{ 'is-chain': hasChain }"
+            @scroll="updateScrollHint"
+            @mouseenter="overlayHovering = true"
+            @mouseleave="overlayHovering = false"
+          >
+            <div class="detail-image-stack">
+              <img
+                class="detail-image"
+                draggable="false"
+                :src="item.preview || item.highResSrc || item.thumb"
+                :alt="item.alt || item.title"
+                @click="onImageClick"
+                @load="updateScrollHint"
+              />
+              <img
+                v-for="(g, i) in chainImages"
+                :key="'c' + i"
+                class="detail-image detail-image--chain"
+                draggable="false"
+                :src="g.thumb || g"
+                @load="updateScrollHint"
+              />
+            </div>
             <img
-              class="detail-image"
-              draggable="false"
-              :src="item.preview || item.highResSrc || item.thumb"
-              :alt="item.alt || item.title"
-              @click="onImageClick"
-            />
-            <img
-              v-for="(g, i) in chainImages"
-              :key="'c' + i"
-              class="detail-image detail-image--chain"
-              draggable="false"
-              :src="g.thumb || g"
+              v-for="(o, i) in (item.overlays || [])"
+              :key="i"
+              class="detail-overlay"
+              :class="{ 'is-visible': isOverlayVisible(o, i) }"
+              :src="o.src"
+              :style="o.style"
+              alt="overlay"
             />
           </div>
           <img
-            v-for="(o, i) in (item.overlays || [])"
-            :key="i"
-            class="detail-overlay"
-            :class="{ 'is-visible': isOverlayVisible(o, i) }"
-            :src="o.src"
-            :style="o.style"
-            alt="overlay"
+            v-if="hasChain && showScrollHint"
+            class="detail-scroll-hint"
+            :src="SCROLL_HINT_SRC"
+            alt=""
+            draggable="false"
           />
         </div>
 
@@ -120,9 +133,12 @@
 </template>
 
 <script setup>
-import { computed, ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import PixelWindow from './PixelWindow.vue'
 import { Z } from '@/stores/windowZ.js'
+
+const SCROLL_HINT_SRC = '/assets/scroll_down.png'
+new Image().src = SCROLL_HINT_SRC
 
 const props = defineProps({
   item: {
@@ -148,6 +164,18 @@ const emit = defineEmits(['close', 'prev', 'next', 'random', 'download'])
 const detailRef = ref(null)
 const highresTipVisible = ref(false)
 const highresArrowX = ref(0)
+const imageWrapRef = ref(null)
+const showScrollHint = ref(false)
+
+// 组图画框未滚到底时显示下三角提示
+function updateScrollHint() {
+  const el = imageWrapRef.value
+  if (!el || !hasChain.value) {
+    showScrollHint.value = false
+    return
+  }
+  showScrollHint.value = el.scrollHeight - el.scrollTop - el.clientHeight > 5
+}
 
 function onHighresEnter(e) {
   const box = e.currentTarget
@@ -214,6 +242,7 @@ function onGalleryKeydown(e) {
 
 onMounted(() => {
   window.addEventListener('keydown', onGalleryKeydown)
+  nextTick(updateScrollHint)
 })
 
 onBeforeUnmount(() => {
@@ -269,8 +298,16 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-.detail-image-wrap {
+.detail-image-frame {
   flex: 1.2;
+  display: flex;
+  min-width: 0;
+  position: relative;
+}
+
+.detail-image-wrap {
+  flex: 1;
+  height: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -279,6 +316,26 @@ onBeforeUnmount(() => {
   overflow: hidden;
   min-width: 0;
   position: relative;
+}
+
+/* 组图未滚到底时悬浮的下三角，放在滚动区外以免随内容滚走 */
+.detail-scroll-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  image-rendering: pixelated;
+  filter: brightness(1.5);
+  mix-blend-mode: difference;
+  pointer-events: none;
+  z-index: 3;
+  animation: detail-hint-float 2s ease-in-out infinite;
+}
+
+@keyframes detail-hint-float {
+  0%,
+  100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 }
 
 /* 组图：画框内竖排全部图并滚动，不动详情窗口本身 */
@@ -494,7 +551,7 @@ onBeforeUnmount(() => {
     gap: 16px;
   }
 
-  .detail-image-wrap {
+  .detail-image-frame {
     flex: none;
     width: 100%;
     height: 38vh;

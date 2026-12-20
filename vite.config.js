@@ -33,6 +33,7 @@ const INLINE_SPRITES = [
   'nothing.png',
   'pin.png',
   'run_away.png',
+  'scroll_down.png',
   'screensaver.png',
   'signal_receiver-Sheet.png',
   'sign.png',
