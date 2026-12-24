@@ -164,9 +164,11 @@
                     v-for="(src, ci) in item.group"
                     :key="ci"
                     class="gallery-chain__item"
+                    :class="{ 'is-loaded': loadedThumbs.has(src.thumb) }"
                     :src="src.thumb"
                     :style="{ transitionDelay: ci * 40 + 'ms' }"
                     draggable="false"
+                    @load="onChainLoad(src.thumb)"
                     @click="openDetail(index)"
                   />
                 </div>
@@ -1078,6 +1080,12 @@ const galleryResetDone = ref(false)
 let galleryResetTimer = null
 const loadedThumbs = ref(new Set())
 const preloadedGalleryPreview = new Set()
+const onChainLoad = (thumb) => {
+  const s = new Set(loadedThumbs.value)
+  s.add(thumb)
+  loadedThumbs.value = s
+}
+
 const onThumbLoad = (item) => {
   const s = new Set(loadedThumbs.value)
   s.add(item.thumb)
@@ -2650,8 +2658,8 @@ function onTorchClick(axis) {
   transition: border-color 0.15s ease;
 }
 
-/* 链头被 hover 时整条链身恒定单线蓝框，链头自己是双线 */
-.gallery-cell:hover .gallery-chain__item {
+/* 链头被 hover 时已加载的链身图显单线青框 */
+.gallery-cell:hover .gallery-chain__item.is-loaded {
   border-color: var(--color-text-cyan);
 }
 
