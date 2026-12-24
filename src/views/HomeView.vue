@@ -588,6 +588,13 @@ import BackyardStage from '@/backyard/BackyardStage.vue'
 import IndirectyStage from '@/indirecty/IndirectyStage.vue'
 import { snowActive, stopSnow } from '@/snowTrigger.js'
 import {
+  buildSlugs,
+  hashTarget,
+  parseHashSlug,
+  shouldWriteHash,
+  findSlugIndex,
+} from '@/utils/galleryHash.js'
+import {
   backyardEntered,
   backyardFading,
   clearBackyardTimers,
@@ -1358,8 +1365,10 @@ async function loadContent() {
     const sig = JSON.stringify([data.gallery, data.notes, data.doujinProjects, data.doujinWindow, data._gallery])
     if (sig === contentSignature) return
     contentSignature = sig
-    galleryItems.value = (data.gallery || []).map((it) => ({
+    const slugs = buildSlugs(data.gallery || [])
+    galleryItems.value = (data.gallery || []).map((it, i) => ({
       ...it,
+      slug: slugs[i],
       thumb: resolveGallery(it.thumb),
       preview: resolveGallery(it.preview),
       highResSrc: resolveGallery(it.highResSrc),
@@ -1417,6 +1426,9 @@ onMounted(async () => {
   }
 
   await loadContent()
+  // 首次打开带 hash 的分享链接时，等 galleryItems 就位再还原详情窗
+  readDetailHash()
+  window.addEventListener('hashchange', onHashChange)
 
   if (isMobile()) {
     mobileNoticeVisible.value = true
@@ -1437,6 +1449,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', onLangOutside)
   window.removeEventListener('resize', onWindowResize)
+  window.removeEventListener('hashchange', onHashChange)
   stopTorchLeaving()
   stopSkiFlee()
   cancelSkiPress()
@@ -1828,6 +1841,38 @@ function detailRandom() {
   } while (next === detailIndex.value && filteredGalleryItems.value.length > 1)
   detailIndex.value = next
 }
+
+// 详情窗与 URL hash 同步
+function detailSlug() {
+  return filteredGalleryItems.value[detailIndex.value]?.slug || ''
+}
+
+function writeDetailHash() {
+  const target = hashTarget(detailVisible.value, detailSlug())
+  const current = location.hash
+  if (!shouldWriteHash(current, target)) return
+  // replaceState 不塞历史记录，地址栏始终反映当前打开的条目
+  history.replaceState(null, '', `${location.pathname}${location.search}${target}`)
+}
+
+function readDetailHash() {
+  const raw = parseHashSlug(location.hash)
+  if (!raw) return
+  const idx = findSlugIndex(galleryItems.value, raw)
+  // 找不到对应条目就按当前详情状态重写 hash
+  if (idx < 0) {
+    writeDetailHash()
+    return
+  }
+  detailIndex.value = idx
+  detailVisible.value = true
+}
+
+function onHashChange() {
+  readDetailHash()
+}
+
+watch([detailVisible, detailIndex], writeDetailHash)
 
 function detailDownload() {
   const item = filteredGalleryItems.value[detailIndex.value]
