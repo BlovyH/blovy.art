@@ -545,11 +545,22 @@ function onCloseClick() {
   emit('close')
 }
 
+// 点击目标的祖先链里若有高于本窗口的层，说明点在上层浮层上
+function isAboveOwnLayer(target) {
+  for (let node = target; node && node !== document.documentElement; node = node.parentElement) {
+    const raw = getComputedStyle(node).zIndex
+    if (raw === 'auto') continue
+    const z = Number(raw)
+    if (Number.isFinite(z) && z > zIndex.value) return true
+  }
+  return false
+}
+
 function onDocumentMouseDown(e) {
   if (!props.clickOutsideToClose || !windowRef.value) return
-  if (!windowRef.value.contains(e.target)) {
-    emit('close')
-  }
+  if (windowRef.value.contains(e.target)) return
+  if (isAboveOwnLayer(e.target)) return
+  emit('close')
 }
 
 onMounted(() => {
