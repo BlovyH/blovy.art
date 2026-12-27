@@ -11,6 +11,11 @@
     <div
       v-if="showTitleBar"
       class="pixel-titlebar"
+      @touchstart="onTitleTouchStart"
+      @touchmove="onTitleTouchMove"
+      @touchend="onTitleTouchEnd"
+      @touchcancel="onTitleTouchEnd"
+      @contextmenu="onTitleContextMenu"
     >
       <div class="pixel-titlebar__left">
         <span v-if="$slots.icon" class="pixel-titlebar__icon">
@@ -236,6 +241,8 @@ const manual = reactive({
 })
 const edgeDir = ref('') // '' | 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 const EDGE = 8 // edge hit-zone in px (slightly larger than the 6px border for usability)
+const TOUCH_LONG_PRESS_MS = 500 // 标题栏长按多久进入拖拽
+const TOUCH_MOVE_TOLERANCE = 10 // 长按等待期内手指移动超过这个距离就当作滚动，取消长按
 
 // 边缘命中时除了切系统原生 --rc 光标（.is-edge *{cursor:var(--rc)}），还要挂上
 // .resize-* class，让 DP 指针预览（applyCursorPreview 注入的全局 CSS）能命中并
@@ -572,10 +579,7 @@ onMounted(() => {
   }
 })
 
-function startDrag(e) {
-  // 掐掉浏览器默认行为（文本选择 / 原生拖拽 / 滚动链）：拖动过程中任何一次原生滚动
-  // 都会让「视觉位置」和「布局位置」错开，松手后就点不中窗口了。
-  e.preventDefault()
+function beginDrag(e) {
   // 如果上一次滑行还没停就又被抓住，先掐掉
   stopGlide()
   velSampler.reset()
@@ -591,8 +595,6 @@ function startDrag(e) {
     manual.startMouseY = e.clientY
     manual.startX = manual.x
     manual.startY = manual.y
-    document.addEventListener('mousemove', onManualDrag)
-    document.addEventListener('mouseup', stopManualDrag)
     return
   }
   drag.isDragging = true
@@ -600,8 +602,84 @@ function startDrag(e) {
   drag.startMouseY = e.clientY
   drag.startX = drag.x
   drag.startY = drag.y
+}
+
+function startDrag(e) {
+  // 掐掉浏览器默认行为（文本选择 / 原生拖拽 / 滚动链）：拖动过程中任何一次原生滚动
+  // 都会让「视觉位置」和「布局位置」错开，松手后就点不中窗口了。
+  e.preventDefault()
+  beginDrag(e)
+  if (props.resizable || manual.active) {
+    document.addEventListener('mousemove', onManualDrag)
+    document.addEventListener('mouseup', stopManualDrag)
+    return
+  }
   document.addEventListener('mousemove', onDrag)
   document.addEventListener('mouseup', stopDrag)
+}
+
+// ── 触摸长按拖拽 ──
+// 桌面鼠标的 mousedown/mousemove 在触摸下不派发完整序列，标题栏单独走一套长按起拖。
+const touchHold = { timer: null, startX: 0, startY: 0, id: null, dragging: false }
+
+function cancelTouchHold() {
+  if (touchHold.timer) clearTimeout(touchHold.timer)
+  touchHold.timer = null
+  touchHold.dragging = false
+}
+
+function touchById(e, id) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === id) return t
+  }
+  return null
+}
+
+function onTitleTouchStart(e) {
+  if (props.noDrag || e.touches.length !== 1) return
+  if (e.target.closest('.pixel-control')) return
+  const t = e.touches[0]
+  cancelTouchHold()
+  touchHold.startX = t.clientX
+  touchHold.startY = t.clientY
+  touchHold.id = t.identifier
+  touchHold.timer = setTimeout(() => {
+    touchHold.timer = null
+    touchHold.dragging = true
+    beginDrag({ clientX: touchHold.startX, clientY: touchHold.startY })
+  }, TOUCH_LONG_PRESS_MS)
+}
+
+function onTitleTouchMove(e) {
+  if (touchHold.id === null) return
+  const t = touchById(e, touchHold.id)
+  if (!t) return
+  if (!touchHold.dragging) {
+    if (Math.hypot(t.clientX - touchHold.startX, t.clientY - touchHold.startY) > TOUCH_MOVE_TOLERANCE) {
+      cancelTouchHold()
+    }
+    return
+  }
+  e.preventDefault()
+  if (props.resizable || manual.active) onManualDrag(t)
+  else onDrag(t)
+}
+
+function onTitleTouchEnd(e) {
+  if (touchHold.id === null) return
+  if (!touchById(e, touchHold.id)) return
+  const wasDragging = touchHold.dragging
+  cancelTouchHold()
+  touchHold.id = null
+  if (wasDragging) {
+    if (props.resizable || manual.active) stopManualDrag()
+    else stopDrag()
+  }
+}
+
+function onTitleContextMenu(e) {
+  // 长按标题栏不弹系统菜单，桌面右键保持原样
+  if (touchHold.id !== null) e.preventDefault()
 }
 
 function onManualDrag(e) {
@@ -789,6 +867,7 @@ function stopResize() {
 onBeforeUnmount(() => {
   releaseMaximized(releaseSelf)
   stopGlide()
+  cancelTouchHold()
   stopDrag()
   stopResize()
   if (props.clickOutsideToClose) {
@@ -820,6 +899,8 @@ onBeforeUnmount(() => {
   padding: 12px 18px;
   gap: 12px;
   user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
   cursor: move;
 }
 
