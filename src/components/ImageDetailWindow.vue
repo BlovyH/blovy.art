@@ -59,11 +59,16 @@
             />
           </div>
           <img
-            v-if="hasChain && showScrollHint"
+            v-if="hasChain && showScrollHint && !scrollHintColor"
             class="detail-scroll-hint"
             :src="SCROLL_HINT_SRC"
             alt=""
             draggable="false"
+          />
+          <div
+            v-else-if="hasChain && showScrollHint"
+            class="detail-scroll-hint detail-scroll-hint--tinted"
+            :style="{ backgroundColor: scrollHintColor }"
           />
         </div>
 
@@ -156,6 +161,11 @@ const props = defineProps({
   side: {
     type: String,
     default: 'right',
+  },
+  // 滚动提示三角的颜色，留空走差值反色自适应
+  scrollHintColor: {
+    type: String,
+    default: '',
   },
 })
 
@@ -330,6 +340,16 @@ onBeforeUnmount(() => {
   pointer-events: none;
   z-index: 3;
   animation: detail-hint-float 2s ease-in-out infinite;
+}
+
+/* 指定颜色时用原图作遮罩上色，不走差值反色 */
+.detail-scroll-hint--tinted {
+  width: 32px;
+  height: 31px;
+  filter: none;
+  mix-blend-mode: normal;
+  -webkit-mask: url('/assets/scroll_down.png') center / contain no-repeat;
+  mask: url('/assets/scroll_down.png') center / contain no-repeat;
 }
 
 @keyframes detail-hint-float {

@@ -466,6 +466,7 @@
       :current-index="detailIndex"
       :total="filteredGalleryItems.length"
       :side="detailSide"
+      :scroll-hint-color="filteredGalleryItems[detailIndex]?.scrollHintColor"
       @close="closeDetail"
       @prev="detailPrev"
       @next="detailNext"
