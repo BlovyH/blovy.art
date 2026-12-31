@@ -542,6 +542,8 @@
       @end="stopSnow"
     />
 
+    <NewYearCaption />
+
     <!-- 长按 SKI MODE 图标弹出的「有多滑」滑条：固定定位，挂在图标正上方 -->
     <SkiSlider
       v-if="skiSliderOpen"
@@ -585,6 +587,7 @@ import TorchMark from '@/torch/TorchMark.vue'
 import { torchOn } from '@/torch/torchState.js'
 import Screensaver from '@/components/Screensaver.vue'
 import SnowLayer from '@/components/SnowLayer.vue'
+import NewYearCaption from '@/components/NewYearCaption.vue'
 import SkiSlider from '@/components/SkiSlider.vue'
 import BackyardEntrance from '@/backyard/BackyardEntrance.vue'
 import BackyardStage from '@/backyard/BackyardStage.vue'
